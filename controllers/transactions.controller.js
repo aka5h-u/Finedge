@@ -51,7 +51,7 @@ const getAllTransactions = async (req, res) => {
   try {
     const tx = await transaction
       .find({ user: userId })
-      .sort({ date: -1, id: -1 });
+      .sort({ date: -1, _id: -1 });
     res.json(tx);
   } catch (error) {
     console.error(error);
@@ -97,7 +97,7 @@ const deleteTransaction = async (req, res) => {
   const txId = req.params.id;
   try {
     const tx = await transaction.findOneAndDelete({ _id: txId, user: userId });
-    res.json({ message: "Transaction deleted successfully" });
+    res.status(204).json({ message: "Transaction deleted successfully" });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Internal server error" });

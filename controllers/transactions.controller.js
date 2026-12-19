@@ -5,73 +5,61 @@ const {
   isDateValid,
 } = require("../utils/validate");
 const transaction = require("../models/transaction.model");
+const { ValidationError, NotFoundError } = require("../utils/error");
+
 const createTransaction = async (req, res) => {
   const { type, category, amount, date } = req.body;
-  const user = req.user;
   if (!isTypeValid(type)) {
-    return res.status(400).json({ message: "Invalid type" });
+    throw new ValidationError("Invalid type");
   }
   if (!isCategoryValid(category)) {
-    return res.status(400).json({ message: "Invalid category" });
+    throw new ValidationError("Invalid category");
   }
   if (!isAmountValid(amount)) {
-    return res.status(400).json({ message: "Invalid amount" });
+    throw new ValidationError("Invalid amount");
   }
-  if (date) {
-    if (!isDateValid(date)) {
-      return res.status(400).json({ message: "Invalid date" });
-    }
+  if (date !== undefined && !isDateValid(date)) {
+    throw new ValidationError("Invalid date");
   }
 
-  try {
-    const transact = await transaction.create({
-      type: type,
-      category: category,
-      amount: amount,
-      user: user.id,
-      date: date,
-    });
+  const transact = await transaction.create({
+    type,
+    category,
+    amount,
+    date,
+    user: req.user.id,
+  });
 
-    res.status(201).json({
-      id: transact._id,
-      type: transact.type,
-      category: transact.category,
-      amount: transact.amount,
-      date: transact.date,
-      message: "Transaction created successfully",
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Internal server error" });
-  }
+  res.status(201).json({
+    id: transact._id,
+    type: transact.type,
+    category: transact.category,
+    amount: transact.amount,
+    date: transact.date,
+    message: "Transaction created successfully",
+  });
 };
 
 const getAllTransactions = async (req, res) => {
-  const userId = req.user.id;
-  try {
-    const tx = await transaction
-      .find({ user: userId })
-      .sort({ date: -1, _id: -1 });
-    res.json(tx);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Internal server error" });
-  }
+  // find() returns [] when nothing matches, never null: an empty list is a valid 200
+  const tx = await transaction
+    .find({ user: req.user.id })
+    .sort({ date: -1, _id: -1 });
+  res.json(tx);
 };
+
 const getTransaction = async (req, res) => {
-  const userId = req.user.id;
-  const txId = req.params.id;
-  try {
-    const tx = await transaction.findOne({ _id: txId, user: userId });
-    res.json(tx);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Internal server error" });
+  const tx = await transaction.findOne({
+    _id: req.params.id,
+    user: req.user.id,
+  });
+  if (!tx) {
+    throw new NotFoundError("Transaction not found");
   }
+  res.json(tx);
 };
+
 const updateTransaction = async (req, res) => {
-  const userId = req.user.id;
-  const txId = req.params.id;
   const update = {};
   const allowedFields = ["type", "category", "amount", "date"];
   for (const field of allowedFields) {
@@ -79,29 +67,28 @@ const updateTransaction = async (req, res) => {
       update[field] = req.body[field];
     }
   }
-  try {
-    const tx = await transaction.findOneAndUpdate(
-      { _id: txId, user: userId },
-      { $set: update },
-      { returnDocument: "after", runValidators: true },
-    );
-    res.json(tx);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Internal server error" });
+
+  const tx = await transaction.findOneAndUpdate(
+    { _id: req.params.id, user: req.user.id },
+    { $set: update },
+    { returnDocument: "after", runValidators: true },
+  );
+  if (!tx) {
+    throw new NotFoundError("Transaction not found");
   }
+  res.json(tx);
 };
 
 const deleteTransaction = async (req, res) => {
-  const userId = req.user.id;
-  const txId = req.params.id;
-  try {
-    const tx = await transaction.findOneAndDelete({ _id: txId, user: userId });
-    res.status(204).json({ message: "Transaction deleted successfully" });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Internal server error" });
+  const tx = await transaction.findOneAndDelete({
+    _id: req.params.id,
+    user: req.user.id,
+  });
+  if (!tx) {
+    throw new NotFoundError("Transaction not found");
   }
+  // 204 means "no content": a body would be dropped, so send none
+  res.status(204).end();
 };
 
 module.exports = {

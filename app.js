@@ -20,6 +20,10 @@ app.use(
 
 app.use(globalLimit);
 app.use(express.json());
+app.use((req, res, next) => {
+  req.body ??= {};
+  next();
+});
 app.get("/health", (req, res) => {
   res.json({ message: "Server is ok" });
 });

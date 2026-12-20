@@ -18,7 +18,6 @@ const errorHandler = (err, req, res, next) => {
     statusCode = 400;
     message = "Invalid JSON body";
   } else if (err.name === "CastError") {
-    // Any field whose value can't be converted, e.g. id "abc" or amount "ten"
     statusCode = 400;
     message = `Invalid value for ${err.path}`;
   } else if (err.name === "ValidationError") {
@@ -31,7 +30,6 @@ const errorHandler = (err, req, res, next) => {
     message = `${field} already registered`;
   }
 
-  // Phase 2: act, exactly once
   const line = `[${new Date().toISOString()}] ERROR ${req.method} ${req.originalUrl} ${statusCode} ${err.name}: ${err.message}`;
   writeToFile(statusCode === 500 ? `${line}\n${err.stack}` : line);
   res.status(statusCode).json({ message });
